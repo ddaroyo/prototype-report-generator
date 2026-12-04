@@ -1,1484 +1,1075 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>시제품 개발 내역서 자동 생성기</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- xlsx-js-style (SheetJS with cell styling, borders, fills, formulas support) -->
-    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-    <!-- Pretendard / Noto Sans KR Font -->
-    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-    <style>
-        body {
-            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
-            background-color: #f3f6f9;
-        }
-        /* 커스텀 스크롤바 */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f1f5f9;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-        /* 숫자 입력 화살표 제거 옵션 및 포커스 효과 */
-        input[type="number"]::-webkit-inner-spin-button,
-        input[type="number"]::-webkit-outer-spin-button {
-            opacity: 1;
-        }
-        .drop-zone-active {
-            border-color: #2563eb !important;
-            background-color: #eff6ff !important;
-            transform: scale(1.005);
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>시제품 개발 내역서 자동 생성기</title>
+  <!-- SheetJS (xlsx-js-style for styled Excel export) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <style>
+    :root {
+      --primary: #1f3864;
+      --primary-light: #2f5597;
+      --accent: #bf8f00;
+      --input-bg: #fff2cc;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #d9e1f2;
+      --text: #1e293b;
+      --muted: #64748b;
+      --success: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 18px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    header p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+    .header-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 16px;
+      transition: all 0.15s ease;
+    }
+    .btn-outline {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.35);
+    }
+    .btn-outline:hover { background: rgba(255,255,255,0.22); }
+    .btn-download {
+      background: #16a34a;
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(22,163,74,0.3);
+    }
+    .btn-download:hover:not(:disabled) { background: #15803d; }
+    .btn-download:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .container {
+      max-width: 1440px;
+      margin: 24px auto;
+      padding: 0 20px 48px;
+    }
+    .upload-zone {
+      background: var(--card);
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 36px 24px;
+      text-align: center;
+      transition: all 0.2s ease;
+      margin-bottom: 22px;
+      cursor: pointer;
+    }
+    .upload-zone.dragover, .upload-zone:hover {
+      border-color: var(--primary-light);
+      background: #f8fafc;
+    }
+    .upload-zone h2 {
+      margin: 0 0 6px;
+      font-size: 17px;
+      color: var(--primary);
+    }
+    .upload-zone p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .upload-badge {
+      display: inline-block;
+      margin-top: 12px;
+      background: #e2e8f0;
+      color: #334155;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #e2e8f0;
+      margin-bottom: 16px;
+    }
+    .meta-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .meta-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      font-size: 13px;
+    }
+    .meta-controls label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: #334155;
+    }
+    .meta-controls input {
+      padding: 5px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .guide-banner {
+      background: #fffbeb;
+      border-left: 4px solid var(--accent);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: #78350f;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 1120px;
+    }
+    th {
+      background: var(--primary);
+      color: #fff;
+      font-weight: 600;
+      padding: 10px 8px;
+      text-align: center;
+      border: 1px solid #334155;
+      white-space: nowrap;
+    }
+    th.th-input {
+      background: var(--accent);
+    }
+    td {
+      padding: 7px 8px;
+      border: 1px solid #cbd5e1;
+      vertical-align: middle;
+    }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    td.center { text-align: center; }
+    td.right { text-align: right; font-variant-numeric: tabular-nums; }
+    td.input-cell {
+      background: var(--input-bg) !important;
+      padding: 4px;
+    }
+    td.input-cell input {
+      width: 100%;
+      min-width: 78px;
+      padding: 6px 8px;
+      border: 1.5px solid #d97706;
+      border-radius: 4px;
+      background: #fffdf5;
+      text-align: right;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: #1e293b;
+    }
+    td.input-cell input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #ffffff;
+    }
+    td.editable-text input {
+      width: 100%;
+      padding: 5px 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      font-size: 12.5px;
+      font-family: inherit;
+      color: var(--text);
+    }
+    td.editable-text input:hover, td.editable-text input:focus {
+      border-color: #94a3b8;
+      background: #fff;
+      border-radius: 4px;
+      outline: none;
+    }
+    .tag-auto {
+      display: inline-block;
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #e0e7ff;
+      color: #1e40af;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    tfoot td {
+      background: #d9e1f2;
+      font-weight: 700;
+      color: var(--primary);
+      padding: 10px 8px;
+      border-top: 2px solid var(--primary);
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .summary-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .summary-box .label {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .summary-box .val {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 4px;
+    }
+    .summary-box .note {
+      font-size: 11.5px;
+      color: #64748b;
+      margin-top: 3px;
+    }
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      max-width: 780px;
+      width: 100%;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);
+    }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h3 { margin: 0; font-size: 16px; color: var(--primary); }
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      font-size: 13px;
+    }
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .ref-table { width: 100%; border-collapse: collapse; margin-top: 8px; min-width: auto; }
+    .ref-table th { background: #334155; padding: 7px; font-size: 12px; }
+    .ref-table td { padding: 5px; }
+    .ref-table input {
+      width: 100%;
+      padding: 5px 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 12.5px;
+    }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: #334155; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; }
+    .hidden { display: none !important; }
+  </style>
 </head>
-<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+<body>
 
-    <!-- 상단 헤더 -->
-    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="bg-blue-600 p-2 rounded-lg shadow-inner">
-                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                </div>
-                <div>
-                    <h1 class="text-lg sm:text-xl font-bold tracking-tight">시제품 개발 내역서 자동 생성기</h1>
-                    <p class="text-xs text-slate-400 hidden sm:block">기타출고내역(.xlsx) 자동 변환 및 연구개발비 처리수량 산출 시스템</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-2 sm:gap-3">
-                <button onclick="openMappingModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-                    <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                    </svg>
-                    <span>기준정보 매핑 설정</span>
-                </button>
-            </div>
-        </div>
-    </header>
+<header>
+  <div>
+    <h1>시제품 개발 내역서 자동 생성기</h1>
+    <p>기타출고내역.xlsx 업로드 → Carbon 기반 강종 자동 매핑 → 투입량(kg) 입력 → 시제품개발내역서.xlsx 즉시 다운로드</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn-outline" id="btnOpenRef">⚙️ 기준정보 / 강종 매핑 설정</button>
+    <button type="button" class="btn-download" id="btnDownload" disabled>📥 시제품개발내역서 다운로드 (.xlsx)</button>
+  </div>
+</header>
 
-    <!-- 알림 토스트 영역 -->
-    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+<div class="container">
+  <!-- Upload Area -->
+  <div class="upload-zone" id="uploadZone">
+    <h2>📂 기타출고내역.xlsx 파일을 드래그하거나 클릭하여 선택하세요</h2>
+    <p>업로드 즉시 출고일자·고객처·강종(Carbon 기준 사내표준명)·투입재료·무상공급량이 자동 매핑됩니다.</p>
+    <div class="upload-badge" id="fileStatusBadge">선택된 파일 없음</div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+  </div>
 
-    <!-- 메인 컨테이너 -->
-    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-        <!-- 진행 단계 안내 배너 -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div class="flex items-center gap-3 p-2 rounded-lg bg-blue-50/70 border border-blue-100">
-                    <span class="flex-shrink-0 w-7 h-7 rounded-full bg-blue-600 text-white font-bold text-sm flex items-center justify-center">1</span>
-                    <div>
-                        <p class="text-sm font-bold text-slate-800">기타출고내역.xlsx 업로드</p>
-                        <p class="text-xs text-slate-500">일자·강종·투입재료·개발량 자동 추출</p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-3 p-2 rounded-lg bg-amber-50/70 border border-amber-100">
-                    <span class="flex-shrink-0 w-7 h-7 rounded-full bg-amber-500 text-white font-bold text-sm flex items-center justify-center">2</span>
-                    <div>
-                        <p class="text-sm font-bold text-slate-800">투입량(kg) 직접 입력</p>
-                        <p class="text-xs text-slate-500">폐선 처리량 및 처리내용 실시간 자동계산</p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-3 p-2 rounded-lg bg-emerald-50/70 border border-emerald-100">
-                    <span class="flex-shrink-0 w-7 h-7 rounded-full bg-emerald-600 text-white font-bold text-sm flex items-center justify-center">3</span>
-                    <div>
-                        <p class="text-sm font-bold text-slate-800">시제품개발내역서 다운로드</p>
-                        <p class="text-xs text-slate-500">서식·수식이 포함된 완성본 엑셀 출력</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- STEP 1: 파일 업로드 섹션 -->
-        <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 sm:p-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                <div>
-                    <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-                        <span class="w-2 h-5 bg-blue-600 rounded-full inline-block"></span>
-                        기초자료 파일 업로드 (기타출고내역)
-                    </h2>
-                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">ERP에서 내려받은 <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 font-mono">기타출고내역_YYYYMM.xlsx</code> 파일을 드래그하거나 선택하세요.</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button onclick="loadSampleData()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition">
-                        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        샘플 데이터로 테스트 (2026년 11월)
-                    </button>
-                </div>
-            </div>
-
-            <!-- 드래그 앤 드롭 영역 -->
-            <div id="drop-zone" class="border-2 border-dashed border-slate-300 rounded-xl p-6 sm:p-8 text-center cursor-pointer hover:border-blue-500 hover:bg-slate-50/80 transition-all duration-200 relative">
-                <input type="file" id="file-input" accept=".xlsx,.xls" class="hidden" />
-                <div class="flex flex-col items-center justify-center space-y-2">
-                    <div class="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mb-1">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                        </svg>
-                    </div>
-                    <p class="text-sm sm:text-base font-semibold text-slate-700">
-                        여기로 엑셀 파일을 드래그하거나 <span class="text-blue-600 underline">클릭하여 파일 선택</span>
-                    </p>
-                    <p class="text-xs text-slate-400">지원 형식: .xlsx, .xls (모든 처리는 브라우저 내에서 안전하게 수행됩니다)</p>
-                </div>
-                <!-- 업로드된 파일 상태 배지 -->
-                <div id="uploaded-file-badge" class="hidden mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-medium">
-                    <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                    </svg>
-                    <span id="uploaded-file-name">기타출고내역_202611.xlsx</span>
-                    <span class="text-emerald-600 font-bold" id="uploaded-row-count">(8건 로드됨)</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- STEP 2 & 3: 데이터 편집 및 미리보기 섹션 (데이터 로드 후 표시) -->
-        <section id="workspace-section" class="hidden space-y-6">
-
-            <!-- 문서 메타 정보 및 상단 요약 카드 -->
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 sm:p-6">
-                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200">
-                    <div class="space-y-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="px-2.5 py-0.5 rounded-md bg-blue-100 text-blue-800 text-xs font-bold">자동 생성 양식</span>
-                            <h2 id="report-title-display" class="text-xl sm:text-2xl font-extrabold text-slate-900">시제품 개발 내역서 (2026년 11월)</h2>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-slate-600 pt-1">
-                            <div class="flex items-center gap-1.5">
-                                <span class="font-semibold text-slate-700">기준일자:</span>
-                                <input type="date" id="base-date-input" onchange="onMetaChange()" class="px-2 py-1 border border-slate-300 rounded-md text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="font-semibold text-slate-700">저장 파일명:</span>
-                                <span id="output-filename-display" class="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">시제품개발내역서_202611.xlsx</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 액션 버튼 그룹 -->
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        <button onclick="autoFillInputWeights()" title="투입량을 시제품 개발량과 동일하게 일괄 채우기" class="px-3.5 py-2.5 text-xs sm:text-sm font-medium rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 transition">
-                            투입량 = 개발량 일괄채우기
-                        </button>
-                        <button onclick="addEmptyRow()" class="px-3.5 py-2.5 text-xs sm:text-sm font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition">
-                            + 행 추가
-                        </button>
-                        <button onclick="exportToExcel()" class="inline-flex items-center gap-2 px-5 py-2.5 text-sm sm:text-base font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-md hover:shadow-lg transition">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                            </svg>
-                            <span>시제품개발내역서 다운로드 (.xlsx)</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- 4대 핵심 요약 KPI 카드 -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-5">
-                    <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-4">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-amber-800">(원재료+중간선) 연구개발비 처리수량</span>
-                            <span class="text-[11px] px-1.5 py-0.5 bg-amber-200/70 text-amber-900 rounded font-medium">생산팀 참고</span>
-                        </div>
-                        <div class="mt-2 flex items-baseline gap-1">
-                            <span id="kpi-total-input" class="text-2xl font-extrabold text-slate-900">0</span>
-                            <span class="text-sm font-semibold text-slate-600">kg</span>
-                        </div>
-                        <p class="text-[11px] text-amber-700 mt-1">투입재료 투입량 합계</p>
-                    </div>
-
-                    <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-4">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-blue-800">(무상공급) 연구개발비 처리 수량</span>
-                            <span class="text-[11px] px-1.5 py-0.5 bg-blue-200/70 text-blue-900 rounded font-medium">생산판매팀 참고</span>
-                        </div>
-                        <div class="mt-2 flex items-baseline gap-1">
-                            <span id="kpi-total-sample" class="text-2xl font-extrabold text-blue-700">0</span>
-                            <span class="text-sm font-semibold text-slate-600">kg</span>
-                        </div>
-                        <p class="text-[11px] text-blue-700 mt-1">시제품 개발량(무상공급) 합계</p>
-                    </div>
-
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-slate-700">폐선 처리량 합계</span>
-                            <span class="text-[11px] px-1.5 py-0.5 bg-slate-200 text-slate-700 rounded font-medium">자동계산</span>
-                        </div>
-                        <div class="mt-2 flex items-baseline gap-1">
-                            <span id="kpi-total-scrap" class="text-2xl font-extrabold text-slate-800">0</span>
-                            <span class="text-sm font-semibold text-slate-600">kg</span>
-                        </div>
-                        <p class="text-[11px] text-slate-500 mt-1">투입량 - 시제품 개발량</p>
-                    </div>
-
-                    <div class="bg-purple-50/70 border border-purple-200 rounded-xl p-4">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-purple-900">전월 연구개발비 처리 수량</span>
-                            <span class="text-[11px] px-1.5 py-0.5 bg-purple-200/70 text-purple-900 rounded font-medium">직접 수정 가능</span>
-                        </div>
-                        <div class="mt-2 flex items-center gap-1.5">
-                            <input type="number" id="prev-month-qty" value="1817" min="0" step="1" onchange="savePrevMonthQty()" class="w-28 px-2.5 py-1 text-lg font-extrabold text-purple-900 bg-white border border-purple-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
-                            <span class="text-sm font-semibold text-slate-600">kg</span>
-                        </div>
-                        <p class="text-[11px] text-purple-700 mt-1">보고서 하단 비교 실적 반영</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 메인 데이터 편집 테이블 -->
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <h3 class="font-bold text-slate-800 text-sm sm:text-base">시제품 개발 내역 상세 (직접 입력 및 검수)</h3>
-                        <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
-                            노란색 [투입량(kg)] 칸을 입력하세요
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-500">※ 강종, 시험작업내용, 투입재료도 필요 시 셀을 클릭하여 직접 수정할 수 있습니다.</p>
-                </div>
-
-                <div class="overflow-x-auto">
-                    <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[1250px]">
-                        <thead>
-                            <tr class="bg-slate-800 text-white text-center font-semibold">
-                                <th class="py-3 px-2 border border-slate-700 w-12">No.</th>
-                                <th class="py-3 px-2 border border-slate-700 w-24">완료일자</th>
-                                <th class="py-3 px-3 border border-slate-700 w-36">고객처명</th>
-                                <th class="py-3 px-3 border border-slate-700 w-32">개발명</th>
-                                <th class="py-3 px-2 border border-slate-700 w-24">강종</th>
-                                <th class="py-3 px-2 border border-slate-700 w-16">선경</th>
-                                <th class="py-3 px-3 border border-slate-700 w-64">시험작업내용</th>
-                                <th class="py-3 px-3 border border-slate-700 w-36">투입재료</th>
-                                <th class="py-3 px-2 border border-slate-700 w-28 bg-amber-500 text-slate-950 font-extrabold">투입량<br>(kg) ✎</th>
-                                <th class="py-3 px-2 border border-slate-700 w-24">시제품<br>개발량(kg)</th>
-                                <th class="py-3 px-2 border border-slate-700 w-24">폐선<br>처리량(kg)</th>
-                                <th class="py-3 px-3 border border-slate-700 w-36">처리내용</th>
-                                <th class="py-3 px-2 border border-slate-700 w-12">삭제</th>
-                            </tr>
-                        </thead>
-                        <tbody id="report-tbody" class="divide-y divide-slate-200">
-                            <!-- JS로 동적 렌더링 -->
-                        </tbody>
-                        <tfoot>
-                            <tr class="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-400">
-                                <td colspan="8" class="py-3 px-4 text-center border border-slate-300 tracking-widest">합 계</td>
-                                <td id="foot-total-input" class="py-3 px-3 text-right border border-slate-300 bg-amber-100/80 text-amber-950 font-extrabold">0</td>
-                                <td id="foot-total-sample" class="py-3 px-3 text-right border border-slate-300 text-blue-800">0</td>
-                                <td id="foot-total-scrap" class="py-3 px-3 text-right border border-slate-300 text-slate-800">0</td>
-                                <td colspan="2" class="py-3 px-3 border border-slate-300 text-xs text-slate-500 font-normal">자동 합산 완료</td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- 기준정보 매핑 설정 모달 -->
-    <div id="mapping-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
-                <div>
-                    <h3 class="text-lg font-bold">기준정보 매핑 설정 (종별 → 강종/투입재료 & 기본 시험작업내용)</h3>
-                    <p class="text-xs text-slate-400 mt-0.5">설정은 브라우저에 자동 저장되며, 엑셀 업로드 시 즉시 적용됩니다.</p>
-                </div>
-                <button onclick="closeMappingModal()" class="text-slate-400 hover:text-white p-1 rounded-lg">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-
-            <div class="p-6 overflow-y-auto space-y-6 flex-grow">
-                <!-- 1. 종별 매핑 테이블 -->
-                <div>
-                    <div class="flex items-center justify-between mb-2">
-                        <h4 class="font-bold text-slate-800 text-sm">1. 기초자료 [종별] → [강종] 및 [투입재료] 변환 규칙</h4>
-                        <button onclick="addMaterialRuleRow()" class="px-2.5 py-1 text-xs font-semibold rounded bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200">+ 규칙 추가</button>
-                    </div>
-                    <div class="border border-slate-200 rounded-lg overflow-hidden">
-                        <table class="w-full text-xs sm:text-sm text-left">
-                            <thead class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
-                                <tr>
-                                    <th class="py-2 px-3">기초자료 종별 (일치 기준)</th>
-                                    <th class="py-2 px-3">변환 강종</th>
-                                    <th class="py-2 px-3">변환 투입재료 (줄바꿈 가능)</th>
-                                    <th class="py-2 px-3 w-14 text-center">삭제</th>
-                                </tr>
-                            </thead>
-                            <tbody id="material-rules-tbody" class="divide-y divide-slate-200"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- 2. 품명별 기본 시험작업내용 매핑 테이블 -->
-                <div>
-                    <div class="flex items-center justify-between mb-2">
-                        <h4 class="font-bold text-slate-800 text-sm">2. 특이사항 공란 시 [품명]별 기본 시험작업내용 규칙</h4>
-                        <button onclick="addSpecRuleRow()" class="px-2.5 py-1 text-xs font-semibold rounded bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200">+ 규칙 추가</button>
-                    </div>
-                    <div class="border border-slate-200 rounded-lg overflow-hidden">
-                        <table class="w-full text-xs sm:text-sm text-left">
-                            <thead class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
-                                <tr>
-                                    <th class="py-2 px-3 w-48">품명 (포함/일치 기준)</th>
-                                    <th class="py-2 px-3">기본 시험작업내용</th>
-                                    <th class="py-2 px-3 w-14 text-center">삭제</th>
-                                </tr>
-                            </thead>
-                            <tbody id="spec-rules-tbody" class="divide-y divide-slate-200"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-                <button onclick="resetDefaultMappings()" class="px-3.5 py-2 text-xs sm:text-sm font-medium text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition">
-                    기본값 초기화
-                </button>
-                <div class="flex items-center gap-2">
-                    <button onclick="closeMappingModal()" class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-200 rounded-lg transition">취소</button>
-                    <button onclick="saveMappingsFromModal()" class="px-5 py-2 text-xs sm:text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow transition">저장 및 현재 데이터 재적용</button>
-                </div>
-            </div>
-        </div>
+  <!-- Main Workspace -->
+  <div class="card hidden" id="workspaceCard">
+    <div class="meta-bar">
+      <div class="meta-title" id="reportTitle">시제품 개발 내역서 (2026년 11월)</div>
+      <div class="meta-controls">
+        <label>
+          기준일자:
+          <input type="date" id="baseDateInput" />
+        </label>
+        <label>
+          전월 연구개발비 처리 수량(kg):
+          <input type="number" id="prevMonthQtyInput" value="1817" style="width: 95px; text-align: right;" />
+        </label>
+      </div>
     </div>
 
-    <!-- 푸터 -->
-    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
-            <p>시제품 개발 내역서 자동화 도구 · 업로드된 파일은 외부 서버로 전송되지 않고 로컬 브라우저에서만 처리됩니다.</p>
-            <p>Excel Export Engine: SheetJS (xlsx-js-style)</p>
-        </div>
-    </footer>
+    <div class="guide-banner">
+      <span>💡 <strong>노란색 음영 칸(투입량 kg)</strong>만 직접 입력하세요. 미정의 강종은 명칭의 <strong>Carbon 숫자</strong>를 기준으로 <code>분류1</code> 사내표준명이 자동 적용됩니다.</span>
+      <span id="rowCountInfo" style="font-weight:700;">총 0건</span>
+    </div>
 
-    <script>
-        /**
-         * ============================================================================
-         * 1. 기본 기준정보 및 전역 상태 관리
-         * ============================================================================
-         */
-        const DEFAULT_MATERIAL_RULES = [
-            { rawType: '수입경강 62', grade: 'SWRH62A', material: '수입경강 62\n1차 신선선' },
-            { rawType: '수입경강 82', grade: 'SWRH82B', material: '수입경강 82\n1차 신선선' },
-            { rawType: '수입연강 6', grade: 'SWRM8', material: '수입연강반제품 6' },
-            { rawType: '수입연강 8', grade: 'SWRM8', material: '수입연강반제품 8' },
-            { rawType: '수입연강 10', grade: 'SWRM10', material: '수입연강반제품 10' }
-        ];
+    <div class="table-wrap">
+      <table id="reportTable">
+        <thead>
+          <tr>
+            <th style="width:46px;">No.</th>
+            <th style="width:88px;">완료일자</th>
+            <th style="width:175px;">고객처명</th>
+            <th style="width:130px;">개발명</th>
+            <th style="width:110px;">강종</th>
+            <th style="width:68px;">선경<br>(mm)</th>
+            <th style="width:270px;">시험작업내용</th>
+            <th style="width:145px;">투입재료</th>
+            <th class="th-input" style="width:96px;">투입량<br>(kg) ✎</th>
+            <th style="width:88px;">시제품<br>개발량(kg)</th>
+            <th style="width:88px;">폐선<br>처리량(kg)</th>
+            <th style="width:155px;">처리내용</th>
+          </tr>
+        </thead>
+        <tbody id="reportTbody"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="8" class="center">합&nbsp;&nbsp;&nbsp;&nbsp;계</td>
+            <td class="right" id="totInputQty">0</td>
+            <td class="right" id="totProtoQty">0</td>
+            <td class="right" id="totScrapQty">0</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
 
-        const DEFAULT_SPEC_RULES = [
-            {
-                productName: 'Galva.SW-C(LP)',
-                defaultSpec: '★ 예상 인장강도: 1780~1870±40 N/㎟, 예상 부착량: 90~100 g/㎡ 이상\n※ 도금두께 8um 이상 적용'
-            }
-        ];
+    <div class="summary-grid">
+      <div class="summary-box">
+        <div class="label">(원재료+중간선) 연구개발비 처리수량 (kg)</div>
+        <div class="val" id="sumRndInput">0 kg</div>
+        <div class="note">← 생산팀 참고 (투입량 합계 기준)</div>
+      </div>
+      <div class="summary-box">
+        <div class="label">(무상공급) 연구개발비 처리 수량 (kg)</div>
+        <div class="val" id="sumRndFree">0 kg</div>
+        <div class="note">← 생산판매팀 참고 (시제품 개발량 합계 기준)</div>
+      </div>
+      <div class="summary-box">
+        <div class="label">전월 연구개발비 처리 수량 (kg)</div>
+        <div class="val" id="sumPrevMonth">1,817 kg</div>
+        <div class="note">← 상단 입력칸에서 전월 실적 수정 가능</div>
+      </div>
+    </div>
+  </div>
+</div>
 
-        // 애플리케이션 상태
-        let appState = {
-            year: 2026,
-            month: 11,
-            baseDate: '2026-11-30',
-            prevMonthQty: 1817,
-            rawSheetData: [], // 기초자료 원본 보존용
-            rows: [],         // 시제품개발내역서 가공 행 데이터
-            materialRules: [],
-            specRules: []
-        };
+<!-- Reference Settings Modal -->
+<div class="modal-backdrop" id="refModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>⚙️ 기준정보 매핑 설정 (종별 → 강종 / 투입재료 & Carbon 사내표준명)</h3>
+      <button type="button" class="btn-sm btn-secondary" id="btnCloseRef">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-top:0; color:#475569;">
+        1) 아래 <strong>직접 매핑표</strong>에 등록된 종별이 최우선으로 적용됩니다.<br/>
+        2) 표에 없는 미정의 종별은 명칭의 <strong>Carbon(탄소함량) 숫자</strong>를 추출하여 <code>참고_강종정리표</code>의 <strong>분류1(사내표준명)</strong> 규칙(예: 6→SWRM6, 42→SWRH42A, 72→SWRH72A 등)으로 자동 변환됩니다.
+      </p>
+      <table class="ref-table">
+        <thead>
+          <tr>
+            <th style="width:26%;">종별 (기초자료)</th>
+            <th style="width:22%;">강종 (분류1 표준명)</th>
+            <th style="width:40%;">투입재료</th>
+            <th style="width:12%;">삭제</th>
+          </tr>
+        </thead>
+        <tbody id="refTableBody"></tbody>
+      </table>
+      <div style="margin-top:10px; display:flex; gap:8px;">
+        <button type="button" class="btn-sm btn-secondary" id="btnAddRefRow">+ 매핑 행 추가</button>
+        <button type="button" class="btn-sm btn-danger" id="btnResetRef">기본값 초기화</button>
+      </div>
 
-        // 초기화 실행
-        window.addEventListener('DOMContentLoaded', () => {
-            loadStoredSettings();
-            setupDragAndDrop();
+      <hr style="margin:18px 0; border:none; border-top:1px solid #e2e8f0;" />
+      <label style="font-weight:700; display:block; margin-bottom:6px;">
+        특이사항 공란 시 기본 시험작업내용 (Galva.SW-C 등)
+      </label>
+      <textarea id="defaultTestDescInput" rows="2" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-family:inherit; font-size:12.5px;"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" id="btnCancelRef">취소</button>
+      <button type="button" class="btn-primary" id="btnSaveRef">저장 및 반영</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 1. 기본 직접 매핑표
+  const DEFAULT_MATERIAL_MAP = [
+    { kind: "수입경강 62", grade: "SWRH62A", material: "수입경강 62
+1차 신선선" },
+    { kind: "수입경강 82", grade: "SWRH82B", material: "수입경강 82
+1차 신선선" },
+    { kind: "수입연강 6", grade: "SWRM8", material: "수입연강반제품 6" },
+    { kind: "수입연강 8", grade: "SWRM8", material: "수입연강반제품 8" },
+    { kind: "수입연강 10", grade: "SWRM10", material: "수입연강반제품 10" }
+  ];
+
+  // 2. 참고_강종정리표.xlsx '분류1'(사내표준명) 기준 Carbon 숫자 매핑표
+  const CARBON_TO_STANDARD_GRADE = {
+    "6": "SWRM6",
+    "8": "SWRM8",
+    "10": "SWRM10",
+    "12": "SWRM12",
+    "15": "SWRM15",
+    "18": "SWRM18",
+    "20": "S20C",
+    "27": "SWRH27",
+    "30": "SWRM30S",
+    "42": "SWRH42A",
+    "62": "SWRH62A",
+    "72": "SWRH72A",
+    "80": "POSCORD80S",
+    "82": "SWRH82A",
+    "905": "SA905"
+  };
+
+  const DEFAULT_TEST_DESC = "★ 예상 인장강도: 1780~1870±40 N/㎟, 예상 부착량: 90~100 g/㎡ 이상
+※ 도금두께 8um 이상 적용";
+
+  let materialMap = JSON.parse(localStorage.getItem("proto_material_map") || "null") || JSON.parse(JSON.stringify(DEFAULT_MATERIAL_MAP));
+  let defaultTestDesc = localStorage.getItem("proto_default_test_desc") || DEFAULT_TEST_DESC;
+  let reportRows = [];
+  let targetYear = "2026";
+  let targetMonth = "11";
+
+  // DOM Elements
+  const uploadZone = document.getElementById("uploadZone");
+  const fileInput = document.getElementById("fileInput");
+  const fileStatusBadge = document.getElementById("fileStatusBadge");
+  const workspaceCard = document.getElementById("workspaceCard");
+  const reportTitle = document.getElementById("reportTitle");
+  const baseDateInput = document.getElementById("baseDateInput");
+  const prevMonthQtyInput = document.getElementById("prevMonthQtyInput");
+  const reportTbody = document.getElementById("reportTbody");
+  const btnDownload = document.getElementById("btnDownload");
+
+  // Upload Handlers
+  uploadZone.addEventListener("click", () => fileInput.click());
+  uploadZone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    uploadZone.classList.add("dragover");
+  });
+  uploadZone.addEventListener("dragleave", () => uploadZone.classList.remove("dragover"));
+  uploadZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    uploadZone.classList.remove("dragover");
+    if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener("change", (e) => {
+    if (e.target.files.length) handleFile(e.target.files[0]);
+  });
+
+  baseDateInput.addEventListener("change", () => {
+    if (baseDateInput.value) {
+      const [y, m] = baseDateInput.value.split("-");
+      targetYear = y;
+      targetMonth = m;
+      reportTitle.textContent = `시제품 개발 내역서 (${targetYear}년 ${targetMonth}월)`;
+    }
+  });
+
+  prevMonthQtyInput.addEventListener("input", updateTotals);
+
+  // Resolve Grade & Material (Direct map first -> Carbon number fallback from 분류1)
+  function resolveMaterialInfo(rawKind) {
+    const kind = String(rawKind || "").trim();
+    if (!kind) return { grade: "", material: "", isCarbonAuto: false };
+
+    // 1) 직접 매핑표 확인
+    const exact = materialMap.find(m => m.kind.replace(/\s+/g, "") === kind.replace(/\s+/g, ""));
+    if (exact) {
+      return { grade: exact.grade, material: exact.material, isCarbonAuto: false };
+    }
+
+    // 2) 미정의 강종: Carbon 숫자 추출 후 분류1 사내표준명 매핑
+    const numMatch = kind.match(/(\d+)/);
+    if (numMatch) {
+      const carbonNum = String(parseInt(numMatch[1], 10));
+      const stdGrade = CARBON_TO_STANDARD_GRADE[carbonNum];
+      if (stdGrade) {
+        let inferredMaterial = kind;
+        if (kind.includes("경강")) {
+          inferredMaterial = `${kind}
+1차 신선선`;
+        } else if (kind.includes("연강") && !kind.includes("반제품")) {
+          inferredMaterial = kind.replace("연강", "연강반제품");
+        }
+        return { grade: stdGrade, material: inferredMaterial, isCarbonAuto: true };
+      }
+    }
+
+    return { grade: kind, material: kind, isCarbonAuto: false };
+  }
+
+  function formatTestNote(rawNote) {
+    const note = String(rawNote || "").trim();
+    if (!note) return defaultTestDesc;
+    return note.replace(/^SAMPLE\//i, "Sample) ");
+  }
+
+  function parseExcelDate(val) {
+    if (!val) return "";
+    if (typeof val === "number") {
+      const d = XLSX.SSF.parse_date_code(val);
+      if (d) return `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
+    }
+    const str = String(val).trim();
+    const m = str.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+    if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+    return str;
+  }
+
+  function formatKoreanMonthDay(isoDate) {
+    const m = isoDate.match(/^\d{4}-(\d{2})-(\d{2})$/);
+    if (!m) return isoDate;
+    return `${parseInt(m[1], 10)}월 ${parseInt(m[2], 10)}일`;
+  }
+
+  function getEndOfMonth(isoDate) {
+    const m = isoDate.match(/^(\d{4})-(\d{2})-/);
+    if (!m) return "2026-11-30";
+    const y = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10);
+    const lastDay = new Date(y, mo, 0).getDate();
+    return `${y}-${String(mo).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+  }
+
+  function handleFile(file) {
+    fileStatusBadge.textContent = `업로드됨: ${file.name}`;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+      // Find header row containing '일자' and '업체명'
+      let headerIdx = rows.findIndex(r => r.some(c => String(c).includes("일자")) && r.some(c => String(c).includes("업체명")));
+      if (headerIdx === -1) headerIdx = 2;
+
+      const headerRow = rows[headerIdx].map(c => String(c).trim());
+      const colIdx = {
+        no: 0,
+        date: headerRow.findIndex(h => h.includes("일자")),
+        customer: headerRow.findIndex(h => h.includes("업체")),
+        product: headerRow.findIndex(h => h.includes("품명")),
+        size: headerRow.findIndex(h => h.toUpperCase().includes("SIZE")),
+        kind: headerRow.findIndex(h => h.includes("종별")),
+        note: headerRow.findIndex(h => h.includes("특이사항")),
+        weight: headerRow.findIndex(h => h.includes("중량"))
+      };
+
+      const parsed = [];
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        const firstCell = String(r[0] || "").trim();
+        if (firstCell === "합계" || (!r[colIdx.date] && !r[colIdx.customer])) continue;
+
+        const isoDate = parseExcelDate(r[colIdx.date]);
+        const rawKind = String(r[colIdx.kind] || "").trim();
+        const mapped = resolveMaterialInfo(rawKind);
+        const protoQty = Number(r[colIdx.weight]) || 0;
+
+        parsed.push({
+          no: parsed.length + 1,
+          isoDate,
+          displayDate: formatKoreanMonthDay(isoDate),
+          customer: String(r[colIdx.customer] || "").trim(),
+          product: String(r[colIdx.product] || "").trim(),
+          rawKind,
+          grade: mapped.grade,
+          isCarbonAuto: mapped.isCarbonAuto,
+          size: Number(r[colIdx.size]) || r[colIdx.size] || "",
+          testNote: formatTestNote(r[colIdx.note]),
+          material: mapped.material,
+          inputQty: "", // 작성자 직접 입력
+          protoQty
         });
+      }
 
-        /**
-         * localStorage에서 기준정보 및 전월 수량 불러오기
-         */
-        function loadStoredSettings() {
-            try {
-                const savedMat = localStorage.getItem('proto_material_rules_v1');
-                const savedSpec = localStorage.getItem('proto_spec_rules_v1');
-                const savedPrevQty = localStorage.getItem('proto_prev_month_qty_v1');
+      if (!parsed.length) {
+        alert("유효한 출고 내역 데이터를 찾지 못했습니다. 양식을 확인해 주세요.");
+        return;
+      }
 
-                appState.materialRules = savedMat ? JSON.parse(savedMat) : JSON.parse(JSON.stringify(DEFAULT_MATERIAL_RULES));
-                appState.specRules = savedSpec ? JSON.parse(savedSpec) : JSON.parse(JSON.stringify(DEFAULT_SPEC_RULES));
-                if (savedPrevQty !== null && !isNaN(Number(savedPrevQty))) {
-                    appState.prevMonthQty = Number(savedPrevQty);
-                    document.getElementById('prev-month-qty').value = appState.prevMonthQty;
-                }
-            } catch (e) {
-                console.warn('설정 로드 중 오류 발생, 기본값 사용:', e);
-                appState.materialRules = JSON.parse(JSON.stringify(DEFAULT_MATERIAL_RULES));
-                appState.specRules = JSON.parse(JSON.stringify(DEFAULT_SPEC_RULES));
-            }
+      reportRows = parsed;
+      const eom = getEndOfMonth(reportRows[0].isoDate);
+      baseDateInput.value = eom;
+      const [y, m] = eom.split("-");
+      targetYear = y;
+      targetMonth = m;
+      reportTitle.textContent = `시제품 개발 내역서 (${targetYear}년 ${targetMonth}월)`;
+
+      workspaceCard.classList.remove("hidden");
+      btnDownload.disabled = false;
+      renderTable();
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function renderTable() {
+    reportTbody.innerHTML = "";
+    document.getElementById("rowCountInfo").textContent = `총 ${reportRows.length}건`;
+
+    reportRows.forEach((row, idx) => {
+      const tr = document.createElement("tr");
+      const inVal = row.inputQty === "" ? null : Number(row.inputQty);
+      const scrapQty = inVal === null ? 0 : Math.max(0, inVal - row.protoQty);
+      const actionText = `${row.protoQty.toLocaleString()} kg 무상공급
+${scrapQty.toLocaleString()} kg 폐선처리`;
+
+      tr.innerHTML = `
+        <td class="center">${row.no}</td>
+        <td class="center">${row.displayDate}</td>
+        <td>${escapeHtml(row.customer)}</td>
+        <td class="center">${escapeHtml(row.product)}</td>
+        <td class="center">
+          <strong>${escapeHtml(row.grade)}</strong>
+          ${row.isCarbonAuto ? '<span class="tag-auto" title="Carbon 숫자 기준 분류1 사내표준명 자동 적용">Carbon자동</span>' : ''}
+        </td>
+        <td class="center">${typeof row.size === "number" ? row.size.toFixed(2) : escapeHtml(String(row.size))}</td>
+        <td class="editable-text">
+          <input type="text" value="${escapeAttr(row.testNote.replace(/
+/g, ' / '))}" data-idx="${idx}" data-field="testNote" />
+        </td>
+        <td style="white-space:pre-line;">${escapeHtml(row.material)}</td>
+        <td class="input-cell">
+          <input type="number" min="0" step="1" placeholder="입력" value="${row.inputQty}" data-idx="${idx}" class="qty-input" />
+        </td>
+        <td class="right">${row.protoQty.toLocaleString()}</td>
+        <td class="right" id="scrap-${idx}">${scrapQty.toLocaleString()}</td>
+        <td style="white-space:pre-line; font-size:12px;" id="action-${idx}">${escapeHtml(actionText)}</td>
+      `;
+      reportTbody.appendChild(tr);
+    });
+
+    // Bind input events
+    document.querySelectorAll(".qty-input").forEach(inp => {
+      inp.addEventListener("input", (e) => {
+        const idx = Number(e.target.dataset.idx);
+        reportRows[idx].inputQty = e.target.value;
+        const inVal = e.target.value === "" ? null : Number(e.target.value);
+        const scrap = inVal === null ? 0 : Math.max(0, inVal - reportRows[idx].protoQty);
+        document.getElementById(`scrap-${idx}`).textContent = scrap.toLocaleString();
+        document.getElementById(`action-${idx}`).textContent =
+          `${reportRows[idx].protoQty.toLocaleString()} kg 무상공급
+${scrap.toLocaleString()} kg 폐선처리`;
+        updateTotals();
+      });
+    });
+
+    document.querySelectorAll('input[data-field="testNote"]').forEach(inp => {
+      inp.addEventListener("input", (e) => {
+        const idx = Number(e.target.dataset.idx);
+        reportRows[idx].testNote = e.target.value;
+      });
+    });
+
+    updateTotals();
+  }
+
+  function updateTotals() {
+    let totIn = 0;
+    let totProto = 0;
+    let totScrap = 0;
+
+    reportRows.forEach(r => {
+      const inVal = r.inputQty === "" ? 0 : (Number(r.inputQty) || 0);
+      const scrap = r.inputQty === "" ? 0 : Math.max(0, inVal - r.protoQty);
+      totIn += inVal;
+      totProto += r.protoQty;
+      totScrap += scrap;
+    });
+
+    const prevQty = Number(prevMonthQtyInput.value) || 0;
+
+    document.getElementById("totInputQty").textContent = totIn.toLocaleString();
+    document.getElementById("totProtoQty").textContent = totProto.toLocaleString();
+    document.getElementById("totScrapQty").textContent = totScrap.toLocaleString();
+
+    document.getElementById("sumRndInput").textContent = `${totIn.toLocaleString()} kg`;
+    document.getElementById("sumRndFree").textContent = `${totProto.toLocaleString()} kg`;
+    document.getElementById("sumPrevMonth").textContent = `${prevQty.toLocaleString()} kg`;
+  }
+
+  // Reference Modal Logic
+  const refModal = document.getElementById("refModal");
+  const refTableBody = document.getElementById("refTableBody");
+  const defaultTestDescInput = document.getElementById("defaultTestDescInput");
+
+  document.getElementById("btnOpenRef").addEventListener("click", () => {
+    renderRefModal();
+    refModal.classList.add("open");
+  });
+  document.getElementById("btnCloseRef").addEventListener("click", () => refModal.classList.remove("open"));
+  document.getElementById("btnCancelRef").addEventListener("click", () => refModal.classList.remove("open"));
+
+  function renderRefModal() {
+    refTableBody.innerHTML = "";
+    materialMap.forEach((item, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><input type="text" value="${escapeAttr(item.kind)}" class="ref-kind" /></td>
+        <td><input type="text" value="${escapeAttr(item.grade)}" class="ref-grade" /></td>
+        <td><input type="text" value="${escapeAttr(item.material.replace(/
+/g, ' / '))}" class="ref-mat" /></td>
+        <td class="center"><button type="button" class="btn-sm btn-danger" onclick="this.closest('tr').remove()">삭제</button></td>
+      `;
+      refTableBody.appendChild(tr);
+    });
+    defaultTestDescInput.value = defaultTestDesc;
+  }
+
+  document.getElementById("btnAddRefRow").addEventListener("click", () => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input type="text" placeholder="예: 수입경강 72" class="ref-kind" /></td>
+      <td><input type="text" placeholder="예: SWRH72A" class="ref-grade" /></td>
+      <td><input type="text" placeholder="예: 수입경강 72 / 1차 신선선" class="ref-mat" /></td>
+      <td class="center"><button type="button" class="btn-sm btn-danger" onclick="this.closest('tr').remove()">삭제</button></td>
+    `;
+    refTableBody.appendChild(tr);
+  });
+
+  document.getElementById("btnResetRef").addEventListener("click", () => {
+    materialMap = JSON.parse(JSON.stringify(DEFAULT_MATERIAL_MAP));
+    defaultTestDesc = DEFAULT_TEST_DESC;
+    renderRefModal();
+  });
+
+  document.getElementById("btnSaveRef").addEventListener("click", () => {
+    const newMap = [];
+    refTableBody.querySelectorAll("tr").forEach(tr => {
+      const kind = tr.querySelector(".ref-kind").value.trim();
+      const grade = tr.querySelector(".ref-grade").value.trim();
+      const mat = tr.querySelector(".ref-mat").value.trim().replace(/\s*\/\s*/g, "
+");
+      if (kind && grade) newMap.push({ kind, grade, material: mat || kind });
+    });
+    materialMap = newMap;
+    defaultTestDesc = defaultTestDescInput.value.trim() || DEFAULT_TEST_DESC;
+
+    localStorage.setItem("proto_material_map", JSON.stringify(materialMap));
+    localStorage.setItem("proto_default_test_desc", defaultTestDesc);
+
+    // Re-apply mapping to loaded rows
+    reportRows.forEach(r => {
+      const mapped = resolveMaterialInfo(r.rawKind);
+      r.grade = mapped.grade;
+      r.material = mapped.material;
+      r.isCarbonAuto = mapped.isCarbonAuto;
+    });
+    if (reportRows.length) renderTable();
+    refModal.classList.remove("open");
+  });
+
+  // Excel Export with Styling & Live Formulas
+  btnDownload.addEventListener("click", () => {
+    if (!reportRows.length) return;
+
+    const wb = XLSX.utils.book_new();
+    const wsData = [];
+
+    // Row 1: Title
+    wsData.push([`시제품 개발 내역서 (${targetYear}년 ${targetMonth}월)`, "", "", "", "", "", "", "", "", "", "", ""]);
+    // Row 2: 기준일자
+    wsData.push(["", "", "", "", "", "", "", "", "", "기준일자 :", "", baseDateInput.value || `${targetYear}-${targetMonth}-30`]);
+    // Row 3: Headers
+    wsData.push([
+      "No.", "완료
+일자", "고객처명", "개발명", "강종", "선경
+(mm)",
+      "시험작업내용", "투입재료", "투입량
+(kg)", "시제품
+개발량
+(kg)", "폐선
+처리량
+(kg)", "처리내용"
+    ]);
+
+    const startRow = 4;
+    reportRows.forEach((r, idx) => {
+      const excelR = startRow + idx;
+      const inVal = r.inputQty === "" ? null : Number(r.inputQty);
+      const scrapVal = inVal === null ? 0 : Math.max(0, inVal - r.protoQty);
+
+      wsData.push([
+        r.no,
+        r.displayDate,
+        r.customer,
+        r.product,
+        r.grade,
+        typeof r.size === "number" ? r.size : r.size,
+        r.testNote,
+        r.material,
+        inVal !== null ? inVal : "",
+        r.protoQty,
+        { f: `IF(I${excelR}="",0,MAX(0,I${excelR}-J${excelR}))`, v: scrapVal },
+        { f: `TEXT(J${excelR},"#,##0")&" kg 무상공급"&CHAR(10)&TEXT(K${excelR},"#,##0")&" kg 폐선처리"`, v: `${r.protoQty.toLocaleString()} kg 무상공급
+${scrapVal.toLocaleString()} kg 폐선처리` }
+      ]);
+    });
+
+    const endDataRow = startRow + reportRows.length - 1;
+    const totRow = endDataRow + 1;
+
+    let totIn = 0, totProto = 0, totScrap = 0;
+    reportRows.forEach(r => {
+      const v = r.inputQty === "" ? 0 : Number(r.inputQty);
+      totIn += v;
+      totProto += r.protoQty;
+      totScrap += r.inputQty === "" ? 0 : Math.max(0, v - r.protoQty);
+    });
+
+    // Total Row
+    wsData.push([
+      "합   계", "", "", "", "", "", "", "",
+      { f: `SUM(I${startRow}:I${endDataRow})`, v: totIn },
+      { f: `SUM(J${startRow}:J${endDataRow})`, v: totProto },
+      { f: `SUM(K${startRow}:K${endDataRow})`, v: totScrap },
+      ""
+    ]);
+
+    // Blank spacer row
+    wsData.push([]);
+
+    // Summary Rows
+    const prevQty = Number(prevMonthQtyInput.value) || 0;
+    wsData.push(["(원재료+중간선) 연구개발비 처리수량 (kg)", "", "", "", "", "", { f: `I${totRow}`, v: totIn }, "", "← 생산팀 참고 (투입량 합계 기준)", "", "", ""]);
+    wsData.push(["(무상공급) 연구개발비 처리 수량 (kg)", "", "", "", "", "", { f: `J${totRow}`, v: totProto }, "", "← 생산판매팀 참고 (시제품 무상공급량 합계)", "", "", ""]);
+    wsData.push(["전월 연구개발비 처리 수량 (kg)", "", "", "", "", "", prevQty, "", "← 전월 연구개발비 처리 실적", "", "", ""]);
+
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+    // Merges
+    const sumStart = totRow + 2;
+    ws["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 11 } },
+      { s: { r: 1, c: 9 }, e: { r: 1, c: 10 } },
+      { s: { r: totRow - 1, c: 0 }, e: { r: totRow - 1, c: 7 } },
+      { s: { r: sumStart - 1, c: 0 }, e: { r: sumStart - 1, c: 5 } },
+      { s: { r: sumStart - 1, c: 6 }, e: { r: sumStart - 1, c: 7 } },
+      { s: { r: sumStart - 1, c: 8 }, e: { r: sumStart - 1, c: 11 } },
+      { s: { r: sumStart, c: 0 }, e: { r: sumStart, c: 5 } },
+      { s: { r: sumStart, c: 6 }, e: { r: sumStart, c: 7 } },
+      { s: { r: sumStart, c: 8 }, e: { r: sumStart, c: 11 } },
+      { s: { r: sumStart + 1, c: 0 }, e: { r: sumStart + 1, c: 5 } },
+      { s: { r: sumStart + 1, c: 6 }, e: { r: sumStart + 1, c: 7 } },
+      { s: { r: sumStart + 1, c: 8 }, e: { r: sumStart + 1, c: 11 } }
+    ];
+
+    // Styling
+    const thinBorder = {
+      top: { style: "thin", color: { rgb: "BFBFBF" } },
+      bottom: { style: "thin", color: { rgb: "BFBFBF" } },
+      left: { style: "thin", color: { rgb: "BFBFBF" } },
+      right: { style: "thin", color: { rgb: "BFBFBF" } }
+    };
+    const navyBorder = {
+      top: { style: "medium", color: { rgb: "1F3864" } },
+      bottom: { style: "medium", color: { rgb: "1F3864" } },
+      left: { style: "thin", color: { rgb: "BFBFBF" } },
+      right: { style: "thin", color: { rgb: "BFBFBF" } }
+    };
+
+    // Title Style
+    if (ws["A1"]) {
+      ws["A1"].s = {
+        font: { name: "맑은 고딕", sz: 18, bold: true, color: { rgb: "1F3864" } },
+        alignment: { horizontal: "center", vertical: "center" }
+      };
+    }
+    if (ws["J2"]) ws["J2"].s = { font: { name: "맑은 고딕", sz: 10, bold: true }, alignment: { horizontal: "right", vertical: "center" } };
+    if (ws["L2"]) ws["L2"].s = { font: { name: "맑은 고딕", sz: 10, bold: true }, alignment: { horizontal: "center", vertical: "center" } };
+
+    // Header Row (Row 3 -> idx 2)
+    for (let c = 0; c < 12; c++) {
+      const addr = XLSX.utils.encode_cell({ r: 2, c });
+      if (!ws[addr]) ws[addr] = { v: "" };
+      ws[addr].s = {
+        fill: { fgColor: { rgb: c === 8 ? "BF8F00" : "1F3864" } },
+        font: { name: "맑은 고딕", sz: 10, bold: true, color: { rgb: "FFFFFF" } },
+        alignment: { horizontal: "center", vertical: "center", wrapText: true },
+        border: navyBorder
+      };
+    }
+
+    // Data Rows
+    for (let i = 0; i < reportRows.length; i++) {
+      const rIdx = 3 + i;
+      const bg = i % 2 === 1 ? "F9FAFC" : "FFFFFF";
+      for (let c = 0; c < 12; c++) {
+        const addr = XLSX.utils.encode_cell({ r: rIdx, c });
+        if (!ws[addr]) ws[addr] = { v: "" };
+        const isInput = c === 8;
+        const isCenter = [0, 1, 3, 4, 5].includes(c);
+        const isNum = [8, 9, 10].includes(c);
+        ws[addr].s = {
+          fill: { fgColor: { rgb: isInput ? "FFF2CC" : bg } },
+          font: { name: "맑은 고딕", sz: 9.5, bold: isInput },
+          alignment: {
+            horizontal: isCenter ? "center" : isNum ? "right" : "left",
+            vertical: "center",
+            wrapText: true
+          },
+          border: thinBorder,
+          numFmt: isNum ? "#,##0" : c === 5 ? "0.00" : undefined
+        };
+      }
+    }
+
+    // Total Row
+    for (let c = 0; c < 12; c++) {
+      const addr = XLSX.utils.encode_cell({ r: totRow - 1, c });
+      if (!ws[addr]) ws[addr] = { v: "" };
+      ws[addr].s = {
+        fill: { fgColor: { rgb: "D9E1F2" } },
+        font: { name: "맑은 고딕", sz: 10, bold: true, color: { rgb: "1F3864" } },
+        alignment: { horizontal: c <= 7 ? "center" : "right", vertical: "center" },
+        border: navyBorder,
+        numFmt: [8, 9, 10].includes(c) ? "#,##0" : undefined
+      };
+    }
+
+    // Summary Rows
+    for (let s = 0; s < 3; s++) {
+      const rIdx = (sumStart - 1) + s;
+      for (let c = 0; c < 12; c++) {
+        const addr = XLSX.utils.encode_cell({ r: rIdx, c });
+        if (!ws[addr]) ws[addr] = { v: "" };
+        if (c <= 5) {
+          ws[addr].s = {
+            fill: { fgColor: { rgb: "EDEDED" } },
+            font: { name: "맑은 고딕", sz: 10, bold: true },
+            alignment: { horizontal: "center", vertical: "center" },
+            border: thinBorder
+          };
+        } else if (c <= 7) {
+          ws[addr].s = {
+            fill: { fgColor: { rgb: "FFFFFF" } },
+            font: { name: "맑은 고딕", sz: 10, bold: true, color: { rgb: "1F3864" } },
+            alignment: { horizontal: "right", vertical: "center" },
+            border: thinBorder,
+            numFmt: "#,##0"
+          };
+        } else {
+          ws[addr].s = {
+            font: { name: "맑은 고딕", sz: 9, color: { rgb: "595959" } },
+            alignment: { horizontal: "left", vertical: "center" }
+          };
         }
-
-        function savePrevMonthQty() {
-            const val = Number(document.getElementById('prev-month-qty').value) || 0;
-            appState.prevMonthQty = val;
-            localStorage.setItem('proto_prev_month_qty_v1', String(val));
-        }
-
-        /**
-         * 토스트 알림 메시지 표시 (alert() 대체)
-         */
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            const colors = {
-                success: 'bg-emerald-800 text-white border-emerald-600',
-                error: 'bg-rose-800 text-white border-rose-600',
-                warning: 'bg-amber-800 text-white border-amber-600',
-                info: 'bg-slate-800 text-white border-slate-600'
-            };
-            toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
-            toast.innerHTML = `<span>${message}</span>`;
-            container.appendChild(toast);
-
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-y-2', 'opacity-0');
-            });
-
-            setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-2');
-                setTimeout(() => toast.remove(), 300);
-            }, 3500);
-        }
-
-        /**
-         * ============================================================================
-         * 2. 파일 업로드 및 엑셀 파싱 로직
-         * ============================================================================
-         */
-        function setupDragAndDrop() {
-            const dropZone = document.getElementById('drop-zone');
-            const fileInput = document.getElementById('file-input');
-
-            dropZone.addEventListener('click', () => fileInput.click());
-
-            dropZone.addEventListener('dragover', (e) => {
-                e.preventDefault();
-                dropZone.classList.add('drop-zone-active');
-            });
-
-            dropZone.addEventListener('dragleave', () => {
-                dropZone.classList.remove('drop-zone-active');
-            });
-
-            dropZone.addEventListener('drop', (e) => {
-                e.preventDefault();
-                dropZone.classList.remove('drop-zone-active');
-                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                    handleFileUpload(e.dataTransfer.files[0]);
-                }
-            });
-
-            fileInput.addEventListener('change', (e) => {
-                if (e.target.files && e.target.files.length > 0) {
-                    handleFileUpload(e.target.files[0]);
-                }
-                fileInput.value = '';
-            });
-        }
-
-        function handleFileUpload(file) {
-            if (!file.name.match(/\.(xlsx|xls)$/i)) {
-                showToast('엑셀 파일(.xlsx, .xls)만 업로드할 수 있습니다.', 'error');
-                return;
-            }
-
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, { type: 'array', cellDates: true });
-                    const firstSheetName = workbook.SheetNames[0];
-                    const worksheet = workbook.Sheets[firstSheetName];
-                    const jsonRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
-
-                    parseRawExcelRows(jsonRows, file.name);
-                } catch (err) {
-                    console.error(err);
-                    showToast('엑셀 파일을 읽는 중 오류가 발생했습니다: ' + err.message, 'error');
-                }
-            };
-            reader.readAsArrayBuffer(file);
-        }
-
-        /**
-         * 엑셀 시트 배열에서 헤더 행을 찾고 유효 데이터 추출
-         */
-        function parseRawExcelRows(matrix, fileName) {
-            // 헤더 행 탐색 ('일자', '업체명', '품명', '중량' 포함 행)
-            let headerIdx = -1;
-            let colMap = {};
-
-            for (let r = 0; r < Math.min(matrix.length, 20); r++) {
-                const row = matrix[r].map(cell => String(cell || '').replace(/\s+/g, '').trim());
-                const dateCol = row.findIndex(c => c === '일자' || c.includes('출고일자'));
-                const clientCol = row.findIndex(c => c === '업체명' || c === '고객처명' || c === '거래처명');
-                const prodCol = row.findIndex(c => c === '품명' || c === '개발명');
-
-                if (dateCol !== -1 && (clientCol !== -1 || prodCol !== -1)) {
-                    headerIdx = r;
-                    colMap = {
-                        no: row.findIndex(c => c.toLowerCase().includes('no')),
-                        date: dateCol,
-                        client: clientCol,
-                        product: prodCol,
-                        size: row.findIndex(c => c.toLowerCase().includes('size') || c === '선경' || c === '규격'),
-                        rawType: row.findIndex(c => c === '종별' || c === '강종' || c === '재질'),
-                        remark: row.findIndex(c => c === '특이사항' || c === '비고' || c === '시험작업내용'),
-                        weight: row.findIndex(c => c.includes('중량') || c.includes('수량'))
-                    };
-                    break;
-                }
-            }
-
-            if (headerIdx === -1) {
-                showToast('엑셀에서 [일자, 업체명, 품명, 중량] 헤더를 찾을 수 없습니다. 양식을 확인해 주세요.', 'error');
-                return;
-            }
-
-            const extractedRaw = [];
-            for (let r = headerIdx + 1; r < matrix.length; r++) {
-                const row = matrix[r];
-                if (!row || row.length === 0) continue;
-
-                const rowText = row.join('').replace(/\s+/g, '');
-                if (!rowText || rowText.includes('합계') || rowText.includes('소계') || rowText.includes('총계')) {
-                    continue;
-                }
-
-                const rawDateVal = colMap.date !== -1 ? row[colMap.date] : '';
-                const clientVal = colMap.client !== -1 ? String(row[colMap.client] || '').trim() : '';
-                const prodVal = colMap.product !== -1 ? String(row[colMap.product] || '').trim() : '';
-                const sizeVal = colMap.size !== -1 ? row[colMap.size] : '';
-                const rawTypeVal = colMap.rawType !== -1 ? String(row[colMap.rawType] || '').trim() : '';
-                const remarkVal = colMap.remark !== -1 ? String(row[colMap.remark] || '').trim() : '';
-                const weightVal = colMap.weight !== -1 ? parseNumber(row[colMap.weight]) : 0;
-
-                // 업체명과 품명이 모두 비어있으면 유효 데이터 아님
-                if (!clientVal && !prodVal && weightVal === 0) continue;
-
-                const parsedDate = normalizeExcelDate(rawDateVal);
-
-                extractedRaw.push({
-                    no: extractedRaw.length + 1,
-                    dateISO: parsedDate.iso,       // YYYY-MM-DD
-                    dateDisplay: parsedDate.kr,    // M월 D일
-                    client: clientVal,
-                    product: prodVal,
-                    size: formatSize(sizeVal),
-                    rawType: rawTypeVal,
-                    remark: remarkVal,
-                    weight: weightVal
-                });
-            }
-
-            if (extractedRaw.length === 0) {
-                showToast('추출 가능한 유효 출고 데이터 행이 없습니다.', 'warning');
-                return;
-            }
-
-            appState.rawSheetData = extractedRaw;
-
-            // 첫 번째 유효 데이터의 일자를 기준으로 대상 년/월 및 말일(기준일자) 자동 계산
-            const firstDate = extractedRaw.find(d => d.dateISO)?.dateISO;
-            if (firstDate) {
-                const [y, m] = firstDate.split('-').map(Number);
-                appState.year = y;
-                appState.month = m;
-                const lastDay = new Date(y, m, 0).getDate();
-                appState.baseDate = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-            }
-
-            // 매핑 규칙 적용하여 시제품개발내역서 행 생성
-            applyMappingRulesToRows(false);
-
-            // UI 배지 및 작업영역 표시
-            document.getElementById('uploaded-file-badge').classList.remove('hidden');
-            document.getElementById('uploaded-file-name').textContent = fileName;
-            document.getElementById('uploaded-row-count').textContent = `(${extractedRaw.length}건 로드됨)`;
-            document.getElementById('workspace-section').classList.remove('hidden');
-
-            updateMetaUI();
-            renderTable();
-            showToast(`"${fileName}"에서 ${extractedRaw.length}건의 내역을 불러왔습니다. 노란색 투입량 칸을 입력해 주세요.`, 'success');
-        }
-
-        /**
-         * 샘플 데이터 로드 (첨부된 기타출고내역_202611.xlsx 기준)
-         */
-        function loadSampleData() {
-            const sampleRaw = [
-                { no: 1, dateISO: '2026-11-03', dateDisplay: '11월 3일', client: '동진볼트', product: 'SW-B(LP)', size: '3.50', rawType: '수입경강 62', remark: 'SAMPLE/ 시트스프링용 2608255, 2610155', weight: 1, sampleInput: 101 },
-                { no: 2, dateISO: '2026-11-05', dateDisplay: '11월 5일', client: '(주)와이즈이앤지', product: 'SWMGS-5', size: '2.00', rawType: '수입연강 6', remark: 'SAMPLE/ 철망용 / 2611049', weight: 3, sampleInput: 153 },
-                { no: 3, dateISO: '2026-11-05', dateDisplay: '11월 5일', client: '(주)와이즈이앤지', product: 'SWMGH-4', size: '3.00', rawType: '수입연강 6', remark: 'SAMPLE/ 철망용 / 2611050', weight: 5, sampleInput: 225 },
-                { no: 4, dateISO: '2026-11-05', dateDisplay: '11월 5일', client: '(주)와이즈이앤지', product: 'SWMGH-4', size: '3.20', rawType: '수입연강 6', remark: 'SAMPLE/ 철망용 / 2611051', weight: 5, sampleInput: 195 },
-                { no: 5, dateISO: '2026-11-10', dateDisplay: '11월 10일', client: 'DAIICHI KINZOKU CO., LTD.', product: 'Galva.SW-C(LP)', size: '1.80', rawType: '수입경강 82', remark: '', weight: 20, sampleInput: 430 },
-                { no: 6, dateISO: '2026-11-10', dateDisplay: '11월 10일', client: 'DAIICHI KINZOKU CO., LTD.', product: 'Galva.SW-C(LP)', size: '2.30', rawType: '수입경강 82', remark: '', weight: 20, sampleInput: 410 },
-                { no: 7, dateISO: '2026-11-18', dateDisplay: '11월 18일', client: '금탑 MESH BELT', product: 'SWM-B', size: '4.00', rawType: '수입연강 8', remark: 'SAMPLE/ 시트스프링용 / 2610280', weight: 20, sampleInput: 320 },
-                { no: 8, dateISO: '2026-11-27', dateDisplay: '11월 27일', client: '신광금속', product: 'SWMGH-3(AD)', size: '4.00', rawType: '수입연강 10', remark: 'SAMPLE/ 건축용 / 2611256', weight: 5, sampleInput: 155 }
-            ];
-
-            appState.rawSheetData = sampleRaw;
-            appState.year = 2026;
-            appState.month = 11;
-            appState.baseDate = '2026-11-30';
-
-            applyMappingRulesToRows(true);
-
-            document.getElementById('uploaded-file-badge').classList.remove('hidden');
-            document.getElementById('uploaded-file-name').textContent = '기타출고내역_202611.xlsx (샘플)';
-            document.getElementById('uploaded-row-count').textContent = `(8건 로드됨)`;
-            document.getElementById('workspace-section').classList.remove('hidden');
-
-            updateMetaUI();
-            renderTable();
-            showToast('2026년 11월 샘플 데이터가 로드되었습니다. 투입량을 수정하거나 바로 엑셀로 다운로드해 보세요.', 'success');
-        }
-
-        /**
-         * 기초자료(rawSheetData)를 기준정보 규칙에 따라 내역서 행(rows)으로 변환
-         */
-        function applyMappingRulesToRows(useSampleInput = false) {
-            appState.rows = appState.rawSheetData.map((raw, idx) => {
-                // 기존 입력된 투입량 보존 시도
-                const existingInput = appState.rows[idx] ? appState.rows[idx].inputQty : '';
-
-                // 1. 종별 -> 강종, 투입재료 매핑
-                const matRule = findMaterialRule(raw.rawType);
-                const grade = matRule ? matRule.grade : raw.rawType;
-                const material = matRule ? matRule.material : raw.rawType;
-
-                // 2. 특이사항 또는 품명별 기본 시험작업내용 매핑
-                let testWork = '';
-                if (raw.remark && raw.remark.trim() !== '') {
-                    // SAMPLE/ -> Sample) 변환
-                    testWork = raw.remark.replace(/^SAMPLE\s*\/\s*/i, 'Sample) ');
-                } else {
-                    const specRule = findSpecRule(raw.product);
-                    testWork = specRule ? specRule.defaultSpec : '';
-                }
-
-                // 3. 투입량 초기값 설정 (직접 입력 유도 위해 실제 파일 업로드 시 빈 문자열 또는 기존 값 유지)
-                let inputQty = '';
-                if (useSampleInput && raw.sampleInput !== undefined) {
-                    inputQty = raw.sampleInput;
-                } else if (existingInput !== '' && existingInput !== null) {
-                    inputQty = existingInput;
-                }
-
-                return {
-                    no: idx + 1,
-                    dateISO: raw.dateISO,
-                    dateDisplay: raw.dateDisplay,
-                    client: raw.client,
-                    product: raw.product,
-                    grade: grade,
-                    size: raw.size,
-                    testWork: testWork,
-                    material: material,
-                    inputQty: inputQty,
-                    sampleQty: Number(raw.weight) || 0
-                };
-            });
-        }
-
-        function findMaterialRule(rawType) {
-            if (!rawType) return null;
-            const norm = rawType.replace(/\s+/g, '').toLowerCase();
-            // 정확 일치 우선, 없으면 포함 일치
-            return appState.materialRules.find(r => r.rawType.replace(/\s+/g, '').toLowerCase() === norm)
-                || appState.materialRules.find(r => norm.includes(r.rawType.replace(/\s+/g, '').toLowerCase()));
-        }
-
-        function findSpecRule(productName) {
-            if (!productName) return null;
-            const norm = productName.replace(/\s+/g, '').toLowerCase();
-            return appState.specRules.find(r => r.productName.replace(/\s+/g, '').toLowerCase() === norm)
-                || appState.specRules.find(r => norm.includes(r.productName.replace(/\s+/g, '').toLowerCase()));
-        }
-
-        /**
-         * 날짜 정규화 유틸리티 (Excel Date 객체, 시리얼 넘버, YYYY-MM-DD 문자열 모두 지원)
-         */
-        function normalizeExcelDate(val) {
-            if (!val) return { iso: '', kr: '' };
-
-            let dateObj = null;
-            if (val instanceof Date && !isNaN(val)) {
-                // 타임존 보정
-                dateObj = new Date(val.getTime() + (val.getTimezoneOffset() * 60000));
-                if (isNaN(dateObj)) dateObj = val;
-            } else if (typeof val === 'number') {
-                // Excel serial date
-                const utcDays = Math.floor(val - 25569);
-                dateObj = new Date(utcDays * 86400 * 1000);
-            } else {
-                const str = String(val).trim();
-                const match = str.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
-                if (match) {
-                    const y = Number(match[1]);
-                    const m = Number(match[2]);
-                    const d = Number(match[3]);
-                    return {
-                        iso: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
-                        kr: `${m}월 ${d}일`
-                    };
-                }
-                const krMatch = str.match(/(\d{1,2})월\s*(\d{1,2})일/);
-                if (krMatch) {
-                    const m = Number(krMatch[1]);
-                    const d = Number(krMatch[2]);
-                    return {
-                        iso: `${appState.year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
-                        kr: `${m}월 ${d}일`
-                    };
-                }
-                return { iso: str, kr: str };
-            }
-
-            if (dateObj && !isNaN(dateObj)) {
-                const y = dateObj.getFullYear();
-                const m = dateObj.getMonth() + 1;
-                const d = dateObj.getDate();
-                return {
-                    iso: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
-                    kr: `${m}월 ${d}일`
-                };
-            }
-            return { iso: String(val), kr: String(val) };
-        }
-
-        function formatSize(val) {
-            if (val === '' || val === null || val === undefined) return '';
-            const num = Number(val);
-            if (!isNaN(num)) return num.toFixed(2);
-            return String(val).trim();
-        }
-
-        function parseNumber(val) {
-            if (typeof val === 'number') return val;
-            const cleaned = String(val || '').replace(/,/g, '').trim();
-            const num = parseFloat(cleaned);
-            return isNaN(num) ? 0 : num;
-        }
-
-        /**
-         * ============================================================================
-         * 3. UI 렌더링 및 실시간 계산 로직
-         * ============================================================================
-         */
-        function updateMetaUI() {
-            const title = `시제품 개발 내역서 (${appState.year}년 ${appState.month}월)`;
-            const filename = `시제품개발내역서_${appState.year}${String(appState.month).padStart(2, '0')}.xlsx`;
-
-            document.getElementById('report-title-display').textContent = title;
-            document.getElementById('base-date-input').value = appState.baseDate;
-            document.getElementById('output-filename-display').textContent = filename;
-        }
-
-        function onMetaChange() {
-            const dateStr = document.getElementById('base-date-input').value;
-            if (dateStr) {
-                appState.baseDate = dateStr;
-                const [y, m] = dateStr.split('-').map(Number);
-                if (y && m) {
-                    appState.year = y;
-                    appState.month = m;
-                    updateMetaUI();
-                }
-            }
-        }
-
-        function renderTable() {
-            const tbody = document.getElementById('report-tbody');
-            tbody.innerHTML = '';
-
-            appState.rows.forEach((row, index) => {
-                const inputVal = row.inputQty === '' || row.inputQty === null ? '' : Number(row.inputQty);
-                const numericInput = inputVal === '' ? 0 : inputVal;
-                const sampleQty = Number(row.sampleQty) || 0;
-                const scrapQty = Math.max(0, numericInput - sampleQty);
-
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-50/90 transition-colors align-middle';
-
-                tr.innerHTML = `
-                    <td class="py-2 px-2 border border-slate-200 text-center font-semibold text-slate-600">${index + 1}</td>
-                    <td class="py-2 px-2 border border-slate-200 text-center">
-                        <input type="text" value="${escapeHtml(row.dateDisplay)}" onchange="updateRowField(${index}, 'dateDisplay', this.value)"
-                            class="w-full text-center bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-blue-400 rounded px-1 py-1 focus:outline-none">
-                    </td>
-                    <td class="py-2 px-2 border border-slate-200">
-                        <input type="text" value="${escapeHtml(row.client)}" onchange="updateRowField(${index}, 'client', this.value)"
-                            class="w-full font-medium text-slate-800 bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-blue-400 rounded px-1.5 py-1 focus:outline-none">
-                    </td>
-                    <td class="py-2 px-2 border border-slate-200">
-                        <input type="text" value="${escapeHtml(row.product)}" onchange="updateRowField(${index}, 'product', this.value)"
-                            class="w-full text-slate-800 bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-blue-400 rounded px-1.5 py-1 focus:outline-none">
-                    </td>
-                    <td class="py-2 px-2 border border-slate-200 text-center">
-                        <input type="text" value="${escapeHtml(row.grade)}" onchange="updateRowField(${index}, 'grade', this.value)"
-                            class="w-full text-center font-semibold text-slate-700 bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-blue-400 rounded px-1 py-1 focus:outline-none">
-                    </td>
-                    <td class="py-2 px-2 border border-slate-200 text-center">
-                        <input type="text" value="${escapeHtml(row.size)}" onchange="updateRowField(${index}, 'size', this.value)"
-                            class="w-full text-center text-slate-700 bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-blue-400 rounded px-1 py-1 focus:outline-none">
-                    </td>
-                    <td class="py-2 px-2 border border-slate-200">
-                        <textarea rows="2" onchange="updateRowField(${index}, 'testWork', this.value)"
-                            class="w-full text-xs text-slate-700 bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-blue-400 rounded px-1.5 py-1 focus:outline-none resize-y leading-snug">${escapeHtml(row.testWork)}</textarea>
-                    </td>
-                    <td class="py-2 px-2 border border-slate-200 text-center">
-                        <textarea rows="2" onchange="updateRowField(${index}, 'material', this.value)"
-                            class="w-full text-xs text-center text-slate-700 bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-blue-400 rounded px-1 py-1 focus:outline-none resize-none leading-snug">${escapeHtml(row.material)}</textarea>
-                    </td>
-                    <td class="py-2 px-2 border border-amber-300 bg-amber-50/90">
-                        <input type="number" min="0" step="any" placeholder="직접입력"
-                            value="${inputVal}"
-                            data-row-idx="${index}"
-                            oninput="onInputWeightChange(${index}, this.value)"
-                            onkeydown="handleInputKeydown(event, ${index})"
-                            class="input-weight-field w-full text-right font-extrabold text-slate-900 bg-white border-2 border-amber-400 focus:border-blue-600 rounded-md px-2 py-1.5 shadow-2xs focus:outline-none">
-                    </td>
-                    <td class="py-2 px-2 border border-slate-200 bg-slate-50/50">
-                        <input type="number" min="0" step="any" value="${sampleQty}"
-                            onchange="onSampleWeightChange(${index}, this.value)"
-                            class="w-full text-right font-semibold text-blue-700 bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-blue-400 rounded px-1.5 py-1 focus:outline-none">
-                    </td>
-                    <td id="scrap-cell-${index}" class="py-2 px-3 border border-slate-200 text-right font-semibold text-slate-700 bg-slate-50/50">
-                        ${scrapQty.toLocaleString()}
-                    </td>
-                    <td id="action-cell-${index}" class="py-2 px-3 border border-slate-200 text-xs text-slate-700 leading-relaxed whitespace-pre-line bg-slate-50/30">
-                        ${formatActionText(sampleQty, scrapQty)}
-                    </td>
-                    <td class="py-2 px-2 border border-slate-200 text-center">
-                        <button onclick="deleteRow(${index})" title="행 삭제" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                        </button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-
-            recalculateTotals();
-        }
-
-        function formatActionText(sampleQty, scrapQty) {
-            return `${sampleQty.toLocaleString()} kg 무상공급\n${scrapQty.toLocaleString()} kg 폐선처리`;
-        }
-
-        /**
-         * 투입량 입력 시 전체 테이블 리렌더링 없이 해당 행과 합계만 즉시 갱신 (포커스 유지)
-         */
-        function onInputWeightChange(index, rawValue) {
-            appState.rows[index].inputQty = rawValue === '' ? '' : parseNumber(rawValue);
-
-            const numericInput = rawValue === '' ? 0 : parseNumber(rawValue);
-            const sampleQty = Number(appState.rows[index].sampleQty) || 0;
-            const scrapQty = Math.max(0, numericInput - sampleQty);
-
-            const scrapCell = document.getElementById(`scrap-cell-${index}`);
-            const actionCell = document.getElementById(`action-cell-${index}`);
-            if (scrapCell) scrapCell.textContent = scrapQty.toLocaleString();
-            if (actionCell) actionCell.textContent = formatActionText(sampleQty, scrapQty);
-
-            recalculateTotals();
-        }
-
-        function onSampleWeightChange(index, rawValue) {
-            appState.rows[index].sampleQty = parseNumber(rawValue);
-            onInputWeightChange(index, appState.rows[index].inputQty);
-        }
-
-        function updateRowField(index, field, value) {
-            appState.rows[index][field] = value;
-        }
-
-        /**
-         * Enter 키 입력 시 다음 행의 투입량 칸으로 빠르게 이동
-         */
-        function handleInputKeydown(e, index) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                const inputs = document.querySelectorAll('.input-weight-field');
-                if (inputs[index + 1]) {
-                    inputs[index + 1].focus();
-                    inputs[index + 1].select();
-                }
-            }
-        }
-
-        function autoFillInputWeights() {
-            appState.rows.forEach(row => {
-                if (row.inputQty === '' || row.inputQty === null || Number(row.inputQty) === 0) {
-                    row.inputQty = row.sampleQty;
-                }
-            });
-            renderTable();
-            showToast('비어있는 투입량 칸을 시제품 개발량과 동일하게 채웠습니다.', 'info');
-        }
-
-        function addEmptyRow() {
-            const nextNo = appState.rows.length + 1;
-            appState.rows.push({
-                no: nextNo,
-                dateISO: appState.baseDate,
-                dateDisplay: `${appState.month}월 1일`,
-                client: '',
-                product: '',
-                grade: '',
-                size: '',
-                testWork: '',
-                material: '',
-                inputQty: '',
-                sampleQty: 0
-            });
-            renderTable();
-        }
-
-        function deleteRow(index) {
-            appState.rows.splice(index, 1);
-            renderTable();
-        }
-
-        function recalculateTotals() {
-            let totalInput = 0;
-            let totalSample = 0;
-            let totalScrap = 0;
-
-            appState.rows.forEach(row => {
-                const inp = row.inputQty === '' || row.inputQty === null ? 0 : Number(row.inputQty) || 0;
-                const smp = Number(row.sampleQty) || 0;
-                const scr = Math.max(0, inp - smp);
-
-                totalInput += inp;
-                totalSample += smp;
-                totalScrap += scr;
-            });
-
-            document.getElementById('foot-total-input').textContent = totalInput.toLocaleString();
-            document.getElementById('foot-total-sample').textContent = totalSample.toLocaleString();
-            document.getElementById('foot-total-scrap').textContent = totalScrap.toLocaleString();
-
-            document.getElementById('kpi-total-input').textContent = totalInput.toLocaleString();
-            document.getElementById('kpi-total-sample').textContent = totalSample.toLocaleString();
-            document.getElementById('kpi-total-scrap').textContent = totalScrap.toLocaleString();
-        }
-
-        function escapeHtml(str) {
-            if (str === null || str === undefined) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
-
-        /**
-         * ============================================================================
-         * 4. 기준정보 매핑 모달 관리
-         * ============================================================================
-         */
-        function openMappingModal() {
-            renderMappingModalTables();
-            document.getElementById('mapping-modal').classList.remove('hidden');
-        }
-
-        function closeMappingModal() {
-            document.getElementById('mapping-modal').classList.add('hidden');
-        }
-
-        function renderMappingModalTables() {
-            const matTbody = document.getElementById('material-rules-tbody');
-            matTbody.innerHTML = '';
-            appState.materialRules.forEach((rule, idx) => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td class="p-2"><input type="text" class="mat-raw w-full border border-slate-300 rounded px-2 py-1" value="${escapeHtml(rule.rawType)}"></td>
-                    <td class="p-2"><input type="text" class="mat-grade w-full border border-slate-300 rounded px-2 py-1" value="${escapeHtml(rule.grade)}"></td>
-                    <td class="p-2"><textarea rows="2" class="mat-name w-full border border-slate-300 rounded px-2 py-1">${escapeHtml(rule.material)}</textarea></td>
-                    <td class="p-2 text-center">
-                        <button onclick="this.closest('tr').remove()" class="text-rose-500 hover:text-rose-700 font-bold px-2 py-1">✕</button>
-                    </td>
-                `;
-                matTbody.appendChild(tr);
-            });
-
-            const specTbody = document.getElementById('spec-rules-tbody');
-            specTbody.innerHTML = '';
-            appState.specRules.forEach((rule, idx) => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td class="p-2"><input type="text" class="spec-prod w-full border border-slate-300 rounded px-2 py-1" value="${escapeHtml(rule.productName)}"></td>
-                    <td class="p-2"><textarea rows="2" class="spec-desc w-full border border-slate-300 rounded px-2 py-1">${escapeHtml(rule.defaultSpec)}</textarea></td>
-                    <td class="p-2 text-center">
-                        <button onclick="this.closest('tr').remove()" class="text-rose-500 hover:text-rose-700 font-bold px-2 py-1">✕</button>
-                    </td>
-                `;
-                specTbody.appendChild(tr);
-            });
-        }
-
-        function addMaterialRuleRow() {
-            const matTbody = document.getElementById('material-rules-tbody');
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td class="p-2"><input type="text" placeholder="예: 수입경강 72" class="mat-raw w-full border border-slate-300 rounded px-2 py-1"></td>
-                <td class="p-2"><input type="text" placeholder="예: SWRH72A" class="mat-grade w-full border border-slate-300 rounded px-2 py-1"></td>
-                <td class="p-2"><textarea rows="2" placeholder="예: 수입경강 72&#10;1차 신선선" class="mat-name w-full border border-slate-300 rounded px-2 py-1"></textarea></td>
-                <td class="p-2 text-center">
-                    <button onclick="this.closest('tr').remove()" class="text-rose-500 hover:text-rose-700 font-bold px-2 py-1">✕</button>
-                </td>
-            `;
-            matTbody.appendChild(tr);
-        }
-
-        function addSpecRuleRow() {
-            const specTbody = document.getElementById('spec-rules-tbody');
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td class="p-2"><input type="text" placeholder="예: SW-B(LP)" class="spec-prod w-full border border-slate-300 rounded px-2 py-1"></td>
-                <td class="p-2"><textarea rows="2" placeholder="기본 시험작업내용 입력" class="spec-desc w-full border border-slate-300 rounded px-2 py-1"></textarea></td>
-                <td class="p-2 text-center">
-                    <button onclick="this.closest('tr').remove()" class="text-rose-500 hover:text-rose-700 font-bold px-2 py-1">✕</button>
-                </td>
-            `;
-            specTbody.appendChild(tr);
-        }
-
-        function saveMappingsFromModal() {
-            const newMatRules = [];
-            document.querySelectorAll('#material-rules-tbody tr').forEach(tr => {
-                const rawType = tr.querySelector('.mat-raw').value.trim();
-                const grade = tr.querySelector('.mat-grade').value.trim();
-                const material = tr.querySelector('.mat-name').value.trim();
-                if (rawType) newMatRules.push({ rawType, grade, material });
-            });
-
-            const newSpecRules = [];
-            document.querySelectorAll('#spec-rules-tbody tr').forEach(tr => {
-                const productName = tr.querySelector('.spec-prod').value.trim();
-                const defaultSpec = tr.querySelector('.spec-desc').value.trim();
-                if (productName) newSpecRules.push({ productName, defaultSpec });
-            });
-
-            appState.materialRules = newMatRules;
-            appState.specRules = newSpecRules;
-
-            localStorage.setItem('proto_material_rules_v1', JSON.stringify(newMatRules));
-            localStorage.setItem('proto_spec_rules_v1', JSON.stringify(newSpecRules));
-
-            if (appState.rawSheetData.length > 0) {
-                applyMappingRulesToRows(false);
-                renderTable();
-            }
-
-            closeMappingModal();
-            showToast('기준정보 매핑 규칙이 저장 및 적용되었습니다.', 'success');
-        }
-
-        function resetDefaultMappings() {
-            appState.materialRules = JSON.parse(JSON.stringify(DEFAULT_MATERIAL_RULES));
-            appState.specRules = JSON.parse(JSON.stringify(DEFAULT_SPEC_RULES));
-            localStorage.removeItem('proto_material_rules_v1');
-            localStorage.removeItem('proto_spec_rules_v1');
-            renderMappingModalTables();
-            showToast('기본 매핑 규칙으로 초기화되었습니다.', 'info');
-        }
-
-        /**
-         * ============================================================================
-         * 5. 서식·수식 포함 다중 시트 Excel (.xlsx) 생성 및 다운로드
-         * ============================================================================
-         */
-        function exportToExcel() {
-            if (appState.rows.length === 0) {
-                showToast('출력할 데이터가 없습니다. 먼저 엑셀 파일을 업로드해 주세요.', 'warning');
-                return;
-            }
-
-            try {
-                const wb = XLSX.utils.book_new();
-
-                // --------------------------------------------------------------------
-                // 시트 1: 시제품개발내역서 (메인 보고서)
-                // --------------------------------------------------------------------
-                const wsReport = buildMainReportSheet();
-                XLSX.utils.book_append_sheet(wb, wsReport, '시제품개발내역서');
-
-                // --------------------------------------------------------------------
-                // 시트 2: 기초자료 (업로드된 원본 데이터 백업)
-                // --------------------------------------------------------------------
-                const wsRaw = buildRawDataSheet();
-                XLSX.utils.book_append_sheet(wb, wsRaw, '기초자료');
-
-                // --------------------------------------------------------------------
-                // 시트 3: 기준정보 (매핑 규칙 표)
-                // --------------------------------------------------------------------
-                const wsRef = buildReferenceSheet();
-                XLSX.utils.book_append_sheet(wb, wsRef, '기준정보');
-
-                const filename = `시제품개발내역서_${appState.year}${String(appState.month).padStart(2, '0')}.xlsx`;
-                XLSX.writeFile(wb, filename);
-                showToast(`"${filename}" 파일이 성공적으로 다운로드되었습니다!`, 'success');
-            } catch (err) {
-                console.error(err);
-                showToast('엑셀 생성 중 오류가 발생했습니다: ' + err.message, 'error');
-            }
-        }
-
-        function buildMainReportSheet() {
-            const ws = {};
-            const rowCount = appState.rows.length;
-
-            // 공통 테두리 스타일
-            const thinBorder = {
-                top: { style: 'thin', color: { rgb: '808080' } },
-                bottom: { style: 'thin', color: { rgb: '808080' } },
-                left: { style: 'thin', color: { rgb: '808080' } },
-                right: { style: 'thin', color: { rgb: '808080' } }
-            };
-            const mediumBoxBorder = {
-                top: { style: 'medium', color: { rgb: '333333' } },
-                bottom: { style: 'medium', color: { rgb: '333333' } },
-                left: { style: 'thin', color: { rgb: '808080' } },
-                right: { style: 'thin', color: { rgb: '808080' } }
-            };
-
-            const fontBase = { name: '맑은 고딕', sz: 10 };
-            const fontBold = { name: '맑은 고딕', sz: 10, bold: true };
-            const fontTitle = { name: '맑은 고딕', sz: 16, bold: true };
-            const fontHeader = { name: '맑은 고딕', sz: 10, bold: true, color: { rgb: '1E293B' } };
-
-            // 1행: 제목 (A1:L1 병합)
-            ws['A1'] = {
-                v: `시제품 개발 내역서 (${appState.year}년 ${appState.month}월)`,
-                t: 's',
-                s: { font: fontTitle, alignment: { horizontal: 'center', vertical: 'center' } }
-            };
-
-            // 2행: 기준일자 (J2:L2 우측 정렬)
-            ws['J2'] = {
-                v: `기준일자 : ${appState.baseDate}`,
-                t: 's',
-                s: { font: fontBold, alignment: { horizontal: 'right', vertical: 'center' } }
-            };
-
-            // 3행: 테이블 헤더 (A3:L3)
-            const headers = [
-                'No.', '완료일자', '고객처명', '개발명', '강종', '선경',
-                '시험작업내용', '투입재료', '투입량\n(kg)', '시제품\n개발량(kg)', '폐선\n처리량(kg)', '처리내용'
-            ];
-
-            headers.forEach((h, colIdx) => {
-                const cellRef = XLSX.utils.encode_cell({ r: 2, c: colIdx });
-                const isInputCol = colIdx === 8; // I열 (투입량)
-                ws[cellRef] = {
-                    v: h,
-                    t: 's',
-                    s: {
-                        font: fontHeader,
-                        fill: { fgColor: { rgb: isInputCol ? 'FDE68A' : 'D9E1F2' } },
-                        border: mediumBoxBorder,
-                        alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
-                    }
-                };
-            });
-
-            // 4행 ~ (4 + rowCount - 1)행: 데이터 행
-            const startRowIdx = 3; // 0-based (4행)
-            appState.rows.forEach((row, idx) => {
-                const r = startRowIdx + idx;
-                const excelRowNum = r + 1;
-
-                const inputVal = row.inputQty === '' || row.inputQty === null ? 0 : Number(row.inputQty) || 0;
-                const sampleVal = Number(row.sampleQty) || 0;
-                const scrapVal = Math.max(0, inputVal - sampleVal);
-
-                // A: No.
-                ws[XLSX.utils.encode_cell({ r, c: 0 })] = {
-                    v: idx + 1, t: 'n',
-                    s: { font: fontBase, border: thinBorder, alignment: { horizontal: 'center', vertical: 'center' } }
-                };
-                // B: 완료일자
-                ws[XLSX.utils.encode_cell({ r, c: 1 })] = {
-                    v: row.dateDisplay, t: 's',
-                    s: { font: fontBase, border: thinBorder, alignment: { horizontal: 'center', vertical: 'center' } }
-                };
-                // C: 고객처명
-                ws[XLSX.utils.encode_cell({ r, c: 2 })] = {
-                    v: row.client, t: 's',
-                    s: { font: fontBase, border: thinBorder, alignment: { horizontal: 'left', vertical: 'center', wrapText: true } }
-                };
-                // D: 개발명
-                ws[XLSX.utils.encode_cell({ r, c: 3 })] = {
-                    v: row.product, t: 's',
-                    s: { font: fontBase, border: thinBorder, alignment: { horizontal: 'center', vertical: 'center', wrapText: true } }
-                };
-                // E: 강종
-                ws[XLSX.utils.encode_cell({ r, c: 4 })] = {
-                    v: row.grade, t: 's',
-                    s: { font: fontBold, border: thinBorder, alignment: { horizontal: 'center', vertical: 'center' } }
-                };
-                // F: 선경
-                ws[XLSX.utils.encode_cell({ r, c: 5 })] = {
-                    v: row.size, t: 's',
-                    s: { font: fontBase, border: thinBorder, alignment: { horizontal: 'center', vertical: 'center' } }
-                };
-                // G: 시험작업내용
-                ws[XLSX.utils.encode_cell({ r, c: 6 })] = {
-                    v: row.testWork, t: 's',
-                    s: { font: { name: '맑은 고딕', sz: 9 }, border: thinBorder, alignment: { horizontal: 'left', vertical: 'center', wrapText: true } }
-                };
-                // H: 투입재료
-                ws[XLSX.utils.encode_cell({ r, c: 7 })] = {
-                    v: row.material, t: 's',
-                    s: { font: fontBase, border: thinBorder, alignment: { horizontal: 'center', vertical: 'center', wrapText: true } }
-                };
-                // I: 투입량(kg) - 노란색 강조
-                ws[XLSX.utils.encode_cell({ r, c: 8 })] = {
-                    v: inputVal, t: 'n', z: '#,##0',
-                    s: {
-                        font: fontBold,
-                        fill: { fgColor: { rgb: 'FFFBEB' } },
-                        border: thinBorder,
-                        alignment: { horizontal: 'right', vertical: 'center' }
-                    }
-                };
-                // J: 시제품 개발량(kg)
-                ws[XLSX.utils.encode_cell({ r, c: 9 })] = {
-                    v: sampleVal, t: 'n', z: '#,##0',
-                    s: { font: fontBase, border: thinBorder, alignment: { horizontal: 'right', vertical: 'center' } }
-                };
-                // K: 폐선 처리량(kg) - 엑셀 수식 =MAX(0, I{row}-J{row})
-                ws[XLSX.utils.encode_cell({ r, c: 10 })] = {
-                    v: scrapVal, t: 'n', f: `MAX(0,I${excelRowNum}-J${excelRowNum})`, z: '#,##0',
-                    s: { font: fontBase, border: thinBorder, alignment: { horizontal: 'right', vertical: 'center' } }
-                };
-                // L: 처리내용 - 엑셀 수식 동적 연결
-                ws[XLSX.utils.encode_cell({ r, c: 11 })] = {
-                    v: formatActionText(sampleVal, scrapVal),
-                    t: 's',
-                    f: `TEXT(J${excelRowNum},"#,##0")&" kg 무상공급"&CHAR(10)&TEXT(K${excelRowNum},"#,##0")&" kg 폐선처리"`,
-                    s: { font: { name: '맑은 고딕', sz: 9 }, border: thinBorder, alignment: { horizontal: 'left', vertical: 'center', wrapText: true } }
-                };
-            });
-
-            const endDataExcelRow = startRowIdx + rowCount; // 1-based 마지막 데이터 행 번호
-            const sumRowIdx = startRowIdx + rowCount;       // 0-based 합계 행 인덱스
-            const sumExcelRow = sumRowIdx + 1;              // 1-based 합계 행 번호
-
-            // 합계 행 (A{sum}:H{sum} 병합)
-            for (let c = 0; c <= 11; c++) {
-                const ref = XLSX.utils.encode_cell({ r: sumRowIdx, c });
-                ws[ref] = {
-                    v: c === 0 ? '합   계' : '',
-                    t: 's',
-                    s: {
-                        font: fontBold,
-                        fill: { fgColor: { rgb: 'F1F5F9' } },
-                        border: mediumBoxBorder,
-                        alignment: { horizontal: 'center', vertical: 'center' }
-                    }
-                };
-            }
-
-            // I열 합계 수식
-            ws[XLSX.utils.encode_cell({ r: sumRowIdx, c: 8 })] = {
-                t: 'n', f: `SUM(I4:I${endDataExcelRow})`, z: '#,##0',
-                s: { font: fontBold, fill: { fgColor: { rgb: 'FEF3C7' } }, border: mediumBoxBorder, alignment: { horizontal: 'right', vertical: 'center' } }
-            };
-            // J열 합계 수식
-            ws[XLSX.utils.encode_cell({ r: sumRowIdx, c: 9 })] = {
-                t: 'n', f: `SUM(J4:J${endDataExcelRow})`, z: '#,##0',
-                s: { font: fontBold, fill: { fgColor: { rgb: 'F1F5F9' } }, border: mediumBoxBorder, alignment: { horizontal: 'right', vertical: 'center' } }
-            };
-            // K열 합계 수식
-            ws[XLSX.utils.encode_cell({ r: sumRowIdx, c: 10 })] = {
-                t: 'n', f: `SUM(K4:K${endDataExcelRow})`, z: '#,##0',
-                s: { font: fontBold, fill: { fgColor: { rgb: 'F1F5F9' } }, border: mediumBoxBorder, alignment: { horizontal: 'right', vertical: 'center' } }
-            };
-
-            // 하단 연구개발비 처리수량 요약 블록 (합계 행 다음다음 행부터 3줄)
-            const summaryStartRow = sumRowIdx + 2;
-            const summaryDefs = [
-                {
-                    label: '(원재료+중간선) 연구개발비 처리수량(kg)',
-                    formula: `I${sumExcelRow}`,
-                    val: null,
-                    note: '← 생산팀 참고 (처리내용의 투입재료 폐선처리량)'
-                },
-                {
-                    label: '(무상공급) 연구개발비 처리 수량(kg)',
-                    formula: `J${sumExcelRow}`,
-                    val: null,
-                    note: '← 생산판매팀 참고'
-                },
-                {
-                    label: '전월 연구개발비 처리 수량 (kg)',
-                    formula: null,
-                    val: Number(appState.prevMonthQty) || 0,
-                    note: ''
-                }
-            ];
-
-            summaryDefs.forEach((item, i) => {
-                const r = summaryStartRow + i;
-                // C~F 병합 라벨
-                for (let c = 2; c <= 5; c++) {
-                    ws[XLSX.utils.encode_cell({ r, c })] = {
-                        v: c === 2 ? item.label : '',
-                        t: 's',
-                        s: {
-                            font: fontBold,
-                            fill: { fgColor: { rgb: 'F8FAFC' } },
-                            border: thinBorder,
-                            alignment: { horizontal: 'left', vertical: 'center' }
-                        }
-                    };
-                }
-                // G~H 병합 수량 값
-                for (let c = 6; c <= 7; c++) {
-                    const cellObj = {
-                        t: 'n',
-                        z: '#,##0',
-                        s: {
-                            font: { name: '맑은 고딕', sz: 11, bold: true, color: { rgb: '0F172A' } },
-                            fill: { fgColor: { rgb: i === 0 ? 'FEF3C7' : 'FFFFFF' } },
-                            border: thinBorder,
-                            alignment: { horizontal: 'right', vertical: 'center' }
-                        }
-                    };
-                    if (c === 6) {
-                        if (item.formula) cellObj.f = item.formula;
-                        else cellObj.v = item.val;
-                    } else {
-                        cellObj.v = '';
-                        cellObj.t = 's';
-                    }
-                    ws[XLSX.utils.encode_cell({ r, c })] = cellObj;
-                }
-                // I~L 병합 비고 설명
-                if (item.note) {
-                    ws[XLSX.utils.encode_cell({ r, c: 8 })] = {
-                        v: item.note,
-                        t: 's',
-                        s: { font: { name: '맑은 고딕', sz: 9, color: { rgb: '475569' } }, alignment: { horizontal: 'left', vertical: 'center' } }
-                    };
-                }
-            });
-
-            // 셀 병합 설정
-            const merges = [
-                { s: { r: 0, c: 0 }, e: { r: 0, c: 11 } }, // 제목 A1:L1
-                { s: { r: 1, c: 9 }, e: { r: 1, c: 11 } }, // 기준일자 J2:L2
-                { s: { r: sumRowIdx, c: 0 }, e: { r: sumRowIdx, c: 7 } } // 합계 A:H
-            ];
-            for (let i = 0; i < 3; i++) {
-                const r = summaryStartRow + i;
-                merges.push({ s: { r, c: 2 }, e: { r, c: 5 } });
-                merges.push({ s: { r, c: 6 }, e: { r, c: 7 } });
-                merges.push({ s: { r, c: 8 }, e: { r, c: 11 } });
-            }
-            ws['!merges'] = merges;
-
-            // 열 너비 설정
-            ws['!cols'] = [
-                { wch: 6 },  // A: No
-                { wch: 11 }, // B: 완료일자
-                { wch: 24 }, // C: 고객처명
-                { wch: 16 }, // D: 개발명
-                { wch: 11 }, // E: 강종
-                { wch: 8 },  // F: 선경
-                { wch: 42 }, // G: 시험작업내용
-                { wch: 18 }, // H: 투입재료
-                { wch: 13 }, // I: 투입량
-                { wch: 13 }, // J: 시제품개발량
-                { wch: 13 }, // K: 폐선처리량
-                { wch: 18 }  // L: 처리내용
-            ];
-
-            // 행 높이 설정
-            const rowsHeight = [
-                { hpt: 32 }, // 1행 제목
-                { hpt: 20 }, // 2행 기준일자
-                { hpt: 28 }  // 3행 헤더
-            ];
-            for (let i = 0; i < rowCount; i++) {
-                const lineCount = Math.max(2, (appState.rows[i].testWork || '').split('\n').length);
-                rowsHeight.push({ hpt: lineCount * 17 + 8 });
-            }
-            rowsHeight.push({ hpt: 24 }); // 합계 행
-            rowsHeight.push({ hpt: 12 }); // 빈 줄
-            rowsHeight.push({ hpt: 22 }, { hpt: 22 }, { hpt: 22 }); // 하단 요약 3행
-            ws['!rows'] = rowsHeight;
-
-            ws['!ref'] = XLSX.utils.encode_range({
-                s: { r: 0, c: 0 },
-                e: { r: summaryStartRow + 3, c: 11 }
-            });
-
-            return ws;
-        }
-
-        function buildRawDataSheet() {
-            const aoa = [
-                ['기초자료 (기타출고내역 원본 데이터)'],
-                [],
-                ['No', '일자', '업체명', '품명', 'SIZE(mm)', '종별', '특이사항', '중량(kg)']
-            ];
-            appState.rawSheetData.forEach((r, i) => {
-                aoa.push([i + 1, r.dateISO, r.client, r.product, r.size, r.rawType, r.remark, r.weight]);
-            });
-            const ws = XLSX.utils.aoa_to_sheet(aoa);
-            ws['!cols'] = [
-                { wch: 6 }, { wch: 13 }, { wch: 24 }, { wch: 16 },
-                { wch: 10 }, { wch: 15 }, { wch: 36 }, { wch: 12 }
-            ];
-            return ws;
-        }
-
-        function buildReferenceSheet() {
-            const aoa = [
-                ['기준정보 (종별 → 강종/투입재료 매핑 테이블)'],
-                [],
-                ['기초자료 종별', '강종', '투입재료']
-            ];
-            appState.materialRules.forEach(r => {
-                aoa.push([r.rawType, r.grade, r.material]);
-            });
-            aoa.push([]);
-            aoa.push(['품명', '기본 시험작업내용']);
-            appState.specRules.forEach(r => {
-                aoa.push([r.productName, r.defaultSpec]);
-            });
-            const ws = XLSX.utils.aoa_to_sheet(aoa);
-            ws['!cols'] = [{ wch: 20 }, { wch: 16 }, { wch: 45 }];
-            return ws;
-        }
-    </script>
+      }
+    }
+
+    ws["!cols"] = [
+      { wch: 6 }, { wch: 11 }, { wch: 24 }, { wch: 16 }, { wch: 13 }, { wch: 9 },
+      { wch: 38 }, { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 20 }
+    ];
+    ws["!rows"] = [{ hpt: 34 }, { hpt: 22 }, { hpt: 32 }];
+    for (let i = 0; i < reportRows.length; i++) ws["!rows"].push({ hpt: 36 });
+    ws["!rows"].push({ hpt: 26 });
+
+    XLSX.utils.book_append_sheet(wb, ws, "시제품개발내역서");
+    XLSX.writeFile(wb, `시제품개발내역서_${targetYear}${targetMonth}.xlsx`);
+  });
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+  function escapeAttr(str) {
+    return escapeHtml(str).replace(/
+/g, " ");
+  }
+</script>
 </body>
 </html>
